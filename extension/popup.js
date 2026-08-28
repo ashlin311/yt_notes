@@ -1,6 +1,6 @@
 /**
  * popup.js — Controls the extension popup UI.
- * Injects content.js into MAIN world to extract transcript,
+ * Injects DOM scraper into YouTube tab to extract transcript,
  * then messages background.js to call Groq and get notes.
  */
 
@@ -9,21 +9,21 @@
 // ---------------------------------------------------------------------------
 // DOM refs
 // ---------------------------------------------------------------------------
-const generateBtn  = document.getElementById("generate-btn");
-const copyBtn      = document.getElementById("copy-btn");
-const downloadBtn  = document.getElementById("download-btn");
-const loading      = document.getElementById("loading");
-const loadingText  = document.getElementById("loading-text");
+const generateBtn = document.getElementById("generate-btn");
+const copyBtn = document.getElementById("copy-btn");
+const downloadBtn = document.getElementById("download-btn");
+const loading = document.getElementById("loading");
+const loadingText = document.getElementById("loading-text");
 const loadingSteps = document.getElementById("loading-steps");
-const errorBox     = document.getElementById("error-box");
-const errorText    = document.getElementById("error-text");
+const errorBox = document.getElementById("error-box");
+const errorText = document.getElementById("error-text");
 const notesContainer = document.getElementById("notes-container");
-const notesOutput  = document.getElementById("notes-output");
-const notYt        = document.getElementById("not-yt");
-const actionBar    = document.getElementById("action-bar");
-const videoInfo    = document.getElementById("video-info");
-const videoTitle   = document.getElementById("video-title");
-const optionsBtn   = document.getElementById("options-btn");
+const notesOutput = document.getElementById("notes-output");
+const notYt = document.getElementById("not-yt");
+const actionBar = document.getElementById("action-bar");
+const videoInfo = document.getElementById("video-info");
+const videoTitle = document.getElementById("video-title");
+const optionsBtn = document.getElementById("options-btn");
 
 // ---------------------------------------------------------------------------
 // State
@@ -64,13 +64,12 @@ async function onGenerateClick() {
   resetUI();
   setLoading(true, "Extracting transcript…");
 
-  // Step 1: Inject into MAIN world to read ytInitialPlayerResponse
+  // Step 1: Inject scrapeTranscript to read rendered transcript from the page DOM
   let transcriptResult;
   try {
     const [injectionResult] = await chrome.scripting.executeScript({
       target: { tabId: currentTabId },
-      world: "MAIN",
-      func: contentScriptFunc
+      func: scrapeTranscript
     });
     transcriptResult = injectionResult?.result;
   } catch (err) {
@@ -96,7 +95,7 @@ async function onGenerateClick() {
   let notesResult;
   try {
     // Ping to ensure service worker is alive before sending the heavy message
-    await chrome.runtime.sendMessage({ action: "ping" }).catch(() => {});
+    await chrome.runtime.sendMessage({ action: "ping" }).catch(() => { });
     notesResult = await chrome.runtime.sendMessage({
       action: "generateNotes",
       transcript: transcriptResult.transcript
@@ -104,7 +103,7 @@ async function onGenerateClick() {
   } catch (err) {
     // If the service worker was terminated mid-flight, give a clear message
     const isChannelError = err.message?.includes("message channel closed") ||
-                           err.message?.includes("receiving end does not exist");
+      err.message?.includes("receiving end does not exist");
     if (isChannelError) {
       showError("The extension was reloaded mid-request. Please try again.");
     } else {
@@ -131,96 +130,94 @@ async function onGenerateClick() {
 }
 
 // ---------------------------------------------------------------------------
-// Content script function (serialised and injected into MAIN world)
-// Must be entirely self-contained — no references to outer scope.
+// DOM Scraping Transcript Extractor
+// Supports both classic ytd-transcript-segment-renderer and modern transcript-segment-view-model
 // ---------------------------------------------------------------------------
-function contentScriptFunc() {
-  function decodeHTMLEntities(str) {
-    return str
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&#(\d+);/g, (_, c) => String.fromCharCode(parseInt(c, 10)));
+function scrapeTranscript() {
+  function findButton() {
+    return (
+      document.querySelector('ytd-video-description-transcript-section-renderer button[aria-label="Show transcript"]') ||
+      document.querySelector('button[aria-label="Show transcript"]') ||
+      document.querySelector('ytd-button-renderer[aria-label="Show transcript"] button') ||
+      Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim().toLowerCase() === "show transcript")
+    );
   }
 
-  function formatTime(seconds) {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = Math.floor(seconds % 60);
-    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    return `${m}:${String(s).padStart(2, "0")}`;
+  function readSegments() {
+    // 1. Try modern transcript-segment-view-model
+    let els = document.querySelectorAll('transcript-segment-view-model');
+    if (els.length > 0) {
+      const results = Array.from(els).map(el => {
+        const time = el.querySelector('.ytwTranscriptSegmentViewModelTimestamp, [class*="Timestamp"], [class*="timestamp"]')?.textContent.trim() || '';
+        const text = el.querySelector('.ytAttributedStringHost, [class*="Segment"], [class*="text"]')?.textContent.trim() || '';
+        return { time, text };
+      }).filter(s => s.text);
+      if (results.length > 0) return results;
+    }
+
+    // 2. Try classic ytd-transcript-segment-renderer
+    els = document.querySelectorAll('ytd-transcript-segment-renderer');
+    if (els.length > 0) {
+      const results = Array.from(els).map(el => {
+        const time = el.querySelector('.segment-timestamp, #timestamp, [class*="timestamp"]')?.textContent.trim() || '';
+        const text = el.querySelector('.segment-text, #text, [class*="segment-text"]')?.textContent.trim() || '';
+        return { time, text };
+      }).filter(s => s.text);
+      if (results.length > 0) return results;
+    }
+
+    // 3. Try generic transcript container segment items
+    const panel = document.querySelector('ytd-engagement-panel-section-list-renderer[target-id*="transcript"], ytd-transcript-renderer, ytd-transcript-search-panel-renderer');
+    if (panel) {
+      const items = panel.querySelectorAll('[role="button"], [class*="segment"], [class*="Segment"]');
+      if (items.length > 0) {
+        const results = Array.from(items).map(el => {
+          const time = el.querySelector('[class*="time"], [class*="Time"]')?.textContent.trim() || '';
+          const text = el.querySelector('[class*="text"], [class*="Text"], [class*="String"]')?.textContent.trim() || el.textContent.trim();
+          return { time, text };
+        }).filter(s => s.text && s.text.length > 1);
+        if (results.length > 0) return results;
+      }
+    }
+
+    return [];
   }
 
-  function parseTimedText(xmlString) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlString, "text/xml");
-    const textNodes = doc.querySelectorAll("text");
-    const segments = [];
-    textNodes.forEach(node => {
-      const start = parseFloat(node.getAttribute("start") || "0");
-      const text = decodeHTMLEntities(node.textContent).trim();
-      if (text) segments.push({ start, text });
+  function waitFor(getValue, timeoutMs, isReady = v => v && v.length > 0) {
+    return new Promise(resolve => {
+      const check = () => {
+        const v = getValue();
+        if (isReady(v)) { observer.disconnect(); resolve(v); }
+      };
+      const observer = new MutationObserver(check);
+      observer.observe(document.body, { childList: true, subtree: true });
+      check();
+      setTimeout(() => { observer.disconnect(); resolve(getValue()); }, timeoutMs);
     });
-    return segments;
   }
 
-  return (async function () {
-    // Guard against SPA navigation staleness: compare videoId in URL vs playerResponse
-    const urlVideoId = new URLSearchParams(location.search).get("v");
-    let playerResponse = window.ytInitialPlayerResponse;
-
-    // If playerResponse videoId doesn't match the current URL, YouTube's SPA router
-    // hasn't refreshed it yet. Poll briefly for the updated value.
-    if (urlVideoId && playerResponse?.videoDetails?.videoId !== urlVideoId) {
-      playerResponse = await new Promise(resolve => {
-        const maxWait = 5000; // ms
-        const interval = 200;
-        let elapsed = 0;
-        const timer = setInterval(() => {
-          elapsed += interval;
-          const fresh = window.ytInitialPlayerResponse;
-          if (fresh?.videoDetails?.videoId === urlVideoId || elapsed >= maxWait) {
-            clearInterval(timer);
-            resolve(fresh);
-          }
-        }, interval);
-      });
-    }
-
-    if (!playerResponse) {
-      return { error: "no_transcript", message: "ytInitialPlayerResponse not found. Try refreshing the page." };
-    }
-
-    const captions = playerResponse?.captions?.playerCaptionsTracklistRenderer;
-    if (!captions || !Array.isArray(captions.captionTracks) || captions.captionTracks.length === 0) {
-      return { error: "no_transcript", message: "No caption tracks found for this video." };
-    }
-
-    const tracks = captions.captionTracks;
-    const preferred = tracks.find(t => t.languageCode === "en") || tracks[0];
-
-    if (!preferred?.baseUrl) {
-      return { error: "no_transcript", message: "Caption URL is missing." };
-    }
-
-    let xmlText;
-    try {
-      const res = await fetch(preferred.baseUrl);
-      if (!res.ok) return { error: "fetch_failed", message: `HTTP ${res.status}` };
-      xmlText = await res.text();
-    } catch (e) {
-      return { error: "fetch_failed", message: e.message };
-    }
-
-    const segments = parseTimedText(xmlText);
+  return (async () => {
+    let segments = readSegments(); // panel may already be open from a prior click
     if (!segments.length) {
-      return { error: "no_transcript", message: "Caption file appears to be empty." };
+      const btn = findButton();
+      if (!btn) {
+        return { error: "no_transcript_button", message: "No 'Show transcript' button found — this video may not have captions." };
+      }
+      btn.click();
+      segments = await waitFor(readSegments, 6000);
     }
 
-    const transcript = segments.map(s => `[${formatTime(s.start)}] ${s.text}`).join("\n");
-    return { transcript, language: preferred.languageCode };
+    if (!segments.length) {
+      return { error: "empty_transcript", message: "Transcript panel opened but no segments were found. YouTube's DOM structure may have changed — check selectors." };
+    }
+
+    // Strip timestamps, remove consecutive duplicate phrases, and combine into clean text
+    const cleanWords = segments
+      .map(s => s.text.trim())
+      .filter((text, idx, arr) => text && text !== arr[idx - 1]);
+
+    const transcript = cleanWords.join(" ");
+    return { transcript };
   })();
 }
 
@@ -298,12 +295,10 @@ function resetUI() {
 
 function friendlyTranscriptError({ error, message }) {
   switch (error) {
-    case "no_transcript":
-      return "This video has no captions available. Try a video with auto-generated or manually-added subtitles.";
-    case "fetch_failed":
-      return `Could not download the caption file. ${message}`;
-    case "parse_failed":
-      return `Could not read caption data. ${message}`;
+    case "no_transcript_button":
+      return "No 'Show transcript' button found on this page. This video may not have captions available.";
+    case "empty_transcript":
+      return `Transcript panel opened but no segments were found. (${message})`;
     default:
       return message || "Unknown error extracting transcript.";
   }
@@ -316,7 +311,7 @@ function friendlyGroqError({ error, message }) {
     case "invalid_key":
       return `Invalid Groq API key. <a id="open-options">Open Options →</a> to update it.`;
     case "rate_limit":
-      return "Groq rate limit reached. Please wait a moment and try again.";
+      return `<strong>Groq Rate Limit:</strong> ${message || "Please wait a moment and try again."}`;
     case "network_error":
       return "Network error — check your internet connection and try again.";
     case "api_error":

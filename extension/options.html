@@ -66,6 +66,7 @@
       font-weight: 700;
       background: linear-gradient(90deg, #e8e8f0, #a78bfa);
       -webkit-background-clip: text;
+      background-clip: text;
       -webkit-text-fill-color: transparent;
     }
     .header-text p {
@@ -92,7 +93,7 @@
     }
 
     /* ── Form ── */
-    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
     label {
       font-size: 13px;
       font-weight: 600;
@@ -104,20 +105,29 @@
       align-items: center;
     }
     input[type="password"],
-    input[type="text"] {
+    input[type="text"],
+    select {
       width: 100%;
       height: 42px;
       background: var(--surface2);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0 44px 0 12px;
+      padding: 0 12px;
       font-family: inherit;
       font-size: 13px;
       color: var(--text);
       outline: none;
       transition: border-color 0.15s, box-shadow 0.15s;
     }
-    input:focus {
+    input[type="password"],
+    input[type="text"] {
+      padding-right: 44px;
+    }
+    select {
+      cursor: pointer;
+      appearance: auto;
+    }
+    input:focus, select:focus {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-glow);
     }
@@ -152,7 +162,7 @@
     #save-btn {
       width: 100%;
       height: 42px;
-      margin-top: 20px;
+      margin-top: 10px;
       background: linear-gradient(135deg, var(--accent), #a78bfa);
       color: #fff;
       border: none;
@@ -174,7 +184,7 @@
 
     /* ── Status ── */
     #status-msg {
-      height: 20px;
+      min-height: 20px;
       font-size: 12px;
       text-align: center;
       margin-top: 10px;
@@ -219,13 +229,13 @@
       <div class="header-icon">📝</div>
       <div class="header-text">
         <h1>YT Notes — Options</h1>
-        <p>Configure your Groq API key to enable AI note generation.</p>
+        <p>Configure your Groq API key and model to enable AI note generation.</p>
       </div>
     </div>
 
     <!-- API Key Card -->
     <div class="card">
-      <div class="card-title">🔑 Groq API Key</div>
+      <div class="card-title">⚙️ Configuration</div>
 
       <div class="field">
         <label for="api-key-input">Your Groq API Key</label>
@@ -234,12 +244,27 @@
           <button class="toggle-vis" id="toggle-vis" title="Show / hide key">👁️</button>
         </div>
         <p class="field-hint">
-          Stored locally in your browser — never synced or sent anywhere except directly to Groq.
-          Get your free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.
+          Stored locally in your browser. Get your free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.
         </p>
       </div>
 
-      <button id="save-btn">💾 Save API Key</button>
+      <div class="field">
+        <label for="model-select">Groq Model</label>
+        <select id="model-select">
+          <option value="auto">✨ Auto-detect active model (Recommended)</option>
+          <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
+          <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
+          <option value="llama-3.2-3b-preview">llama-3.2-3b-preview</option>
+          <option value="llama-3.2-1b-preview">llama-3.2-1b-preview</option>
+          <option value="mixtral-8x7b-32768">mixtral-8x7b-32768</option>
+          <option value="gemma2-9b-it">gemma2-9b-it</option>
+        </select>
+        <p class="field-hint">
+          Leave on <strong>Auto-detect</strong> to automatically query your Groq account for accessible models.
+        </p>
+      </div>
+
+      <button id="save-btn">💾 Save Settings</button>
       <div id="status-msg"></div>
     </div>
 
@@ -253,8 +278,7 @@
         <li>Click <strong>Save</strong> — you're ready to generate notes!</li>
       </ol>
       <p style="margin-top:10px">
-        The free tier includes generous rate limits. This extension uses
-        <code>llama-3.1-8b-instant</code><span class="badge">FREE</span> by default.
+        The extension dynamically selects the best accessible model for your account.
       </p>
     </div>
 
