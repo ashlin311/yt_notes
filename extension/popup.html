@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222e;
+      --border: #2e2e3e;
+      --accent: #6c63ff;
+      --accent-glow: rgba(108, 99, 255, 0.25);
+      --accent-hover: #7b74ff;
+      --text: #e8e8f0;
+      --text-muted: #888899;
+      --text-dim: #555566;
+      --success: #4ade80;
+      --error: #f87171;
+      --warn: #fbbf24;
+      --radius: 10px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      width: 400px;
+      min-height: 200px;
+      max-height: 600px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .header-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .header-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.3px;
+      background: linear-gradient(90deg, #e8e8f0, #a78bfa);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header-badge {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+    .options-link {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    .options-link:hover { background: var(--border); color: var(--text); }
+
+    /* ── Body ── */
+    .body {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      gap: 10px;
+    }
+
+    /* ── Video info bar ── */
+    #video-info {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    #video-info.visible { display: flex; }
+    #video-info .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); flex-shrink: 0; }
+    #video-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; }
+
+    /* ── Action bar ── */
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* ── Buttons ── */
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    #generate-btn {
+      flex: 1;
+      height: 38px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      color: #fff;
+      box-shadow: 0 2px 12px var(--accent-glow);
+    }
+    #generate-btn:hover:not(:disabled) {
+      filter: brightness(1.1);
+      box-shadow: 0 4px 20px var(--accent-glow);
+      transform: translateY(-1px);
+    }
+    #generate-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    #copy-btn, #download-btn {
+      height: 38px;
+      padding: 0 12px;
+      background: var(--surface2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      display: none;
+    }
+    #copy-btn:hover, #download-btn:hover { background: var(--border); color: var(--text); }
+    #copy-btn.visible, #download-btn.visible { display: flex; }
+    #copy-btn.copied { color: var(--success); border-color: var(--success); }
+
+    /* ── Loading ── */
+    #loading {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 20px;
+    }
+    #loading.visible { display: flex; }
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading-text { font-size: 12px; color: var(--text-muted); text-align: center; }
+    .loading-steps { font-size: 11px; color: var(--text-dim); text-align: center; margin-top: 2px; }
+
+    /* ── Error ── */
+    #error-box {
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px;
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      border-radius: var(--radius);
+      font-size: 12px;
+      color: var(--error);
+      line-height: 1.5;
+    }
+    #error-box.visible { display: flex; }
+    #error-box .icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+    #error-box a { color: var(--accent); text-decoration: underline; cursor: pointer; }
+
+    /* ── Notes area ── */
+    #notes-container {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+      min-height: 0;
+    }
+    #notes-container.visible { display: flex; }
+    .notes-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    #notes-output {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text);
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    #notes-output::-webkit-scrollbar { width: 4px; }
+    #notes-output::-webkit-scrollbar-track { background: transparent; }
+    #notes-output::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* Markdown styles inside #notes-output */
+    #notes-output h1,
+    #notes-output h2,
+    #notes-output h3 { margin: 12px 0 6px; font-weight: 700; }
+    #notes-output h1 { font-size: 15px; color: var(--accent); }
+    #notes-output h2 { font-size: 14px; color: #a78bfa; }
+    #notes-output h3 { font-size: 13px; color: var(--text); }
+    #notes-output p { margin: 6px 0; }
+    #notes-output ul, #notes-output ol { padding-left: 18px; margin: 6px 0; }
+    #notes-output li { margin: 3px 0; }
+    #notes-output strong { color: #c4b5fd; font-weight: 600; }
+    #notes-output em { color: var(--text-muted); }
+    #notes-output code {
+      background: var(--surface2);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: monospace;
+      color: #a78bfa;
+    }
+    #notes-output hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+
+    /* ── Not-YouTube notice ── */
+    #not-yt {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 24px 16px;
+      text-align: center;
+    }
+    #not-yt.visible { display: flex; }
+    #not-yt .emoji { font-size: 28px; }
+    #not-yt p { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-icon">📝</div>
+    <span class="header-title">YT Notes</span>
+    <span class="header-badge">GROQ AI</span>
+    <a id="options-btn" class="options-link" title="Options">⚙️</a>
+  </div>
+
+  <!-- Body -->
+  <div class="body">
+
+    <!-- Not on YouTube notice -->
+    <div id="not-yt">
+      <div class="emoji">🎬</div>
+      <p>Open a YouTube video to generate AI-powered notes from its transcript.</p>
+    </div>
+
+    <!-- Video info (shown when on watch page) -->
+    <div id="video-info">
+      <div class="dot"></div>
+      <span id="video-title">YouTube Video</span>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="actions" id="action-bar" style="display:none">
+      <button id="generate-btn" title="Extract transcript and generate notes">
+        ✨ Generate Notes
+      </button>
+      <button id="copy-btn" title="Copy notes to clipboard">📋</button>
+      <button id="download-btn" title="Download as Markdown">⬇️</button>
+    </div>
+
+    <!-- Loading state -->
+    <div id="loading">
+      <div class="spinner"></div>
+      <div>
+        <div id="loading-text">Extracting transcript…</div>
+        <div class="loading-steps" id="loading-steps"></div>
+      </div>
+    </div>
+
+    <!-- Error message -->
+    <div id="error-box">
+      <span class="icon">⚠️</span>
+      <span id="error-text"></span>
+    </div>
+
+    <!-- Notes output -->
+    <div id="notes-container">
+      <div class="notes-header">
+        <span>Generated Notes</span>
+      </div>
+      <div id="notes-output"></div>
+    </div>
+
+  </div>
+
+  <script src="lib/marked.min.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

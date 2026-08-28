@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT Notes — Options</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222e;
+      --border: #2e2e3e;
+      --accent: #6c63ff;
+      --accent-hover: #7b74ff;
+      --accent-glow: rgba(108, 99, 255, 0.2);
+      --text: #e8e8f0;
+      --text-muted: #888899;
+      --success: #4ade80;
+      --error: #f87171;
+      --radius: 10px;
+    }
+
+    html { height: 100%; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 560px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .header-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+    .header-text h1 {
+      font-size: 18px;
+      font-weight: 700;
+      background: linear-gradient(90deg, #e8e8f0, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header-text p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    /* ── Form ── */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      height: 42px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0 44px 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    input::placeholder { color: var(--text-muted); }
+
+    .toggle-vis {
+      position: absolute;
+      right: 12px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 16px;
+      padding: 0;
+      line-height: 1;
+      transition: color 0.15s;
+    }
+    .toggle-vis:hover { color: var(--text); }
+
+    .field-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .field-hint a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .field-hint a:hover { text-decoration: underline; }
+
+    /* ── Save button ── */
+    #save-btn {
+      width: 100%;
+      height: 42px;
+      margin-top: 20px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 12px var(--accent-glow);
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    #save-btn:hover { filter: brightness(1.1); box-shadow: 0 4px 20px var(--accent-glow); transform: translateY(-1px); }
+    #save-btn:active { transform: translateY(0); }
+    #save-btn.saved { background: linear-gradient(135deg, #22c55e, #4ade80); box-shadow: 0 2px 12px rgba(74, 222, 128, 0.25); }
+
+    /* ── Status ── */
+    #status-msg {
+      height: 20px;
+      font-size: 12px;
+      text-align: center;
+      margin-top: 10px;
+      transition: opacity 0.3s;
+    }
+    #status-msg.success { color: var(--success); }
+    #status-msg.error { color: var(--error); }
+
+    /* ── Info card ── */
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.8;
+    }
+    .info-card h3 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+    .info-card ol { padding-left: 18px; }
+    .info-card a { color: var(--accent); text-decoration: none; }
+    .info-card a:hover { text-decoration: underline; }
+    .info-card .badge {
+      display: inline-block;
+      background: rgba(108, 99, 255, 0.15);
+      border: 1px solid rgba(108, 99, 255, 0.3);
+      color: #a78bfa;
+      border-radius: 4px;
+      padding: 0 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-left: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="header-icon">📝</div>
+      <div class="header-text">
+        <h1>YT Notes — Options</h1>
+        <p>Configure your Groq API key to enable AI note generation.</p>
+      </div>
+    </div>
+
+    <!-- API Key Card -->
+    <div class="card">
+      <div class="card-title">🔑 Groq API Key</div>
+
+      <div class="field">
+        <label for="api-key-input">Your Groq API Key</label>
+        <div class="input-wrap">
+          <input type="password" id="api-key-input" placeholder="gsk_…" autocomplete="off" spellcheck="false" />
+          <button class="toggle-vis" id="toggle-vis" title="Show / hide key">👁️</button>
+        </div>
+        <p class="field-hint">
+          Stored locally in your browser — never synced or sent anywhere except directly to Groq.
+          Get your free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.
+        </p>
+      </div>
+
+      <button id="save-btn">💾 Save API Key</button>
+      <div id="status-msg"></div>
+    </div>
+
+    <!-- How-to Card -->
+    <div class="info-card">
+      <h3>How to get a free Groq API key</h3>
+      <ol>
+        <li>Go to <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> and sign up (free).</li>
+        <li>Click <strong>Create API Key</strong>.</li>
+        <li>Copy the key (starts with <code>gsk_</code>) and paste it above.</li>
+        <li>Click <strong>Save</strong> — you're ready to generate notes!</li>
+      </ol>
+      <p style="margin-top:10px">
+        The free tier includes generous rate limits. This extension uses
+        <code>llama-3.1-8b-instant</code><span class="badge">FREE</span> by default.
+      </p>
+    </div>
+
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>
